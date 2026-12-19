@@ -57,7 +57,7 @@ TOOLS = [
             "description": "Read a text file from the selected GitHub repository and coding branch.",
             "parameters": {
                 "type": "object",
-                "properties": {"repository": {"type": "string"}, "path": {"type": "string"}},
+                "properties": {"repository": {"type": "string"}, "branch": {"type": "string"}, "path": {"type": "string"}},
                 "required": ["path"],
                 "additionalProperties": False
             }
@@ -72,6 +72,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "repository": {"type": "string"},
+                    "branch": {"type": "string"},
                     "path": {"type": "string"},
                     "content": {"type": "string"},
                     "message": {"type": "string"}
@@ -90,6 +91,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "repository": {"type": "string"},
+                    "branch": {"type": "string"},
                     "path": {"type": "string"},
                     "content": {"type": "string"},
                     "message": {"type": "string"}
@@ -179,17 +181,34 @@ def run_tool(name, args):
         })
         if status not in (200, 201):
             raise RuntimeError("GitHub tidak berhasil membuat repository baru.")
+        new_repo = result.get("name", repo_name)
+        default_branch = result.get("default_branch", "main")
+        repo_api = "/repos/{}/{}/".format(quote(owner), quote(new_repo))
+        ref_status, ref_data = github_request("GET", repo_api + "git/ref/heads/" + quote(default_branch, safe=""))
+        if ref_status != 200:
+            raise RuntimeError("Repository dibuat, tetapi branch awal gagal dibaca.")
+        work_branch = "agent/bootstrap"
+        branch_status, _ = github_request("POST", repo_api + "git/refs", {
+            "ref": "refs/heads/" + work_branch,
+            "sha": ref_data.get("object", {}).get("sha")
+        })
+        if branch_status not in (200, 201):
+            raise RuntimeError("Repository dibuat, tetapi branch kerja gagal dibuat.")
         return {
             "ok": True,
             "repository": result.get("full_name"),
-            "default_branch": result.get("default_branch", "main"),
+            "default_branch": default_branch,
+            "work_branch": work_branch,
             "html_url": result.get("html_url"),
             "clone_url": result.get("clone_url")
         }
 
     repo = str(args.get("repository", configured_repo)).strip()
+    branch = str(args.get("branch", branch)).strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+", repo):
         raise ValueError("Nama repository target tidak valid.")
+    if not branch or branch in ("main", "master"):
+        raise ValueError("Penulisan ke branch utama dilarang.")
     base_path = "/repos/{}/{}/".format(quote(owner), quote(repo))
     branch_ref = quote(branch, safe="")
     if name == "list_files":
@@ -306,7 +325,7 @@ class handler(BaseHTTPRequestHandler):
                     "Kamu adalah NEXUS Autonomous Coding Agent. Repository bawaan NEXUS adalah "
                     + owner + "/" + repo + " pada branch kerja " + branch + ". "
                     "Jika pengguna meminta proyek baru yang terpisah, panggil create_repository terlebih dahulu, "
-                    "lalu gunakan nama repository hasil tool sebagai parameter repository pada setiap tool file. "
+                    "lalu gunakan nama repository hasil tool sebagai parameter repository dan work_branch hasil tool sebagai parameter branch pada setiap tool file. "
                     "Jangan pernah menulis ke repository NEXUS kecuali pengguna secara eksplisit meminta perubahan NEXUS. "
                     "Gunakan tool GitHub untuk memeriksa file sebelum mengubahnya. "
                     "Jangan pernah mengakses atau menulis .env, token, credential, file rahasia, "
