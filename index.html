@@ -6,9 +6,25 @@
     <meta name="theme-color" content="#090d18" />
     <meta name="description" content="NEXUS AI Cloud — ruang kerja AI pribadi untuk bisnis, proyek, kreativitas, dan riset." />
     <title>NEXUS AI Cloud</title>
+    <style>
+      html,body{margin:0;min-height:100%;background:#090d18;color:#edf0fa;font-family:Arial,sans-serif}
+      #root{min-height:100vh}
+      .boot-screen{min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px;box-sizing:border-box}
+      .boot-card{max-width:420px;padding:28px;border:1px solid #29344b;border-radius:16px;background:#101827}
+      .boot-card h1{font-size:22px;margin:0 0 10px;letter-spacing:2px}
+      .boot-card p{font-size:14px;line-height:1.7;color:#aab6cb;margin:0}
+      .boot-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9b8cff;margin-right:8px}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-screen">
+        <div class="boot-card">
+          <h1><span class="boot-dot"></span>NEXUS AI CLOUD</h1>
+          <p>Dashboard sedang dimuat. Jika pesan ini tidak berubah, aplikasi mengalami kendala saat memulai. Silakan muat ulang halaman beberapa saat lagi.</p>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
