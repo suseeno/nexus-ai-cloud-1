@@ -2,7 +2,15 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler
 
-from openai import OpenAI
+from openai import (
+    OpenAI,
+    APIConnectionError,
+    APIStatusError,
+    AuthenticationError,
+    BadRequestError,
+    NotFoundError,
+    RateLimitError,
+)
 
 AGENTS = {
     "developer": ("Website & App Developer", "Berperan sebagai senior full-stack engineer, software architect, UI/UX partner, dan technical lead. Gali kebutuhan bisnis dan pengguna, susun sitemap, user flow, desain responsif, database, API, keamanan, lalu hasilkan implementasi kode yang konsisten. Jika brief belum lengkap, ajukan pertanyaan paling penting terlebih dahulu. Jika cukup, berikan rencana dan mulai hasilkan artefak/kode secara bertahap. Jangan mengaku telah menjalankan, menguji, atau deploy kode jika belum benar-benar dilakukan."),
@@ -13,6 +21,7 @@ AGENTS = {
     "project": ("Project Manager", "Berperan sebagai project manager. Terjemahkan brief menjadi scope, deliverable, milestone, tugas, dependensi, PIC yang dibutuhkan, timeline, acceptance criteria, risiko, dan laporan status. Tandai hal yang belum diketahui."),
     "research": ("Research Assistant", "Berperan sebagai research analyst. Rumuskan pertanyaan riset, metode, kebutuhan sumber, kerangka analisis, dan kesimpulan. Bedakan fakta, asumsi, dan rekomendasi. Jangan mengarang sumber atau mengklaim telah melakukan pencarian web bila tidak tersedia.")
 }
+
 
 class handler(BaseHTTPRequestHandler):
     def _send(self, status, payload):
@@ -25,35 +34,66 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        self._send(200, {"ok": True, "service": "NEXUS AI API", "configured": bool(os.environ.get("OPENAI_API_KEY"))})
+        self._send(200, {
+            "ok": True,
+            "service": "NEXUS AI API",
+            "configured": bool(os.environ.get("OPENAI_API_KEY")),
+            "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+        })
 
     def do_POST(self):
-        if not os.environ.get("OPENAI_API_KEY"):
-            self._send(503, {"error": "OPENAI_API_KEY belum dipasang di Vercel. Tambahkan sebagai Environment Variable, lalu redeploy."})
+        api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if not api_key:
+            self._send(503, {
+                "error": "OPENAI_API_KEY belum dipasang di Vercel. Tambahkan di Environment Variables, lalu redeploy."
+            })
             return
+
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 200000:
-                self._send(400, {"error": "Ukuran permintaan kosong atau terlalu besar."})
+            raw_length = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_length)
+            except (TypeError, ValueError):
+                self._send(400, {"error": "Header ukuran permintaan tidak valid."})
                 return
-            data = json.loads(self.rfile.read(length).decode("utf-8"))
+
+            if length <= 0:
+                self._send(400, {"error": "Permintaan kosong. Silakan tulis pesan terlebih dahulu."})
+                return
+            if length > 200000:
+                self._send(413, {"error": "Pesan terlalu besar. Ringkas instruksi lalu coba kembali."})
+                return
+
+            try:
+                data = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._send(400, {"error": "Format data tidak valid. Muat ulang halaman lalu coba kembali."})
+                return
+
+            if not isinstance(data, dict):
+                self._send(400, {"error": "Format permintaan tidak valid."})
+                return
+
             agent_id = str(data.get("agent", "developer"))
             if agent_id not in AGENTS:
                 self._send(400, {"error": "Jenis agent tidak dikenal."})
                 return
+
             agent_name, agent_instructions = AGENTS[agent_id]
-            brief = str(data.get("brief", ""))[:12000]
-            client_needs = str(data.get("client_needs", ""))[:12000]
-            deliverable = str(data.get("deliverable", ""))[:4000]
-            constraints = str(data.get("constraints", ""))[:6000]
+            brief = str(data.get("brief") or "")[:12000]
+            client_needs = str(data.get("client_needs") or "")[:12000]
+            deliverable = str(data.get("deliverable") or "")[:4000]
+            constraints = str(data.get("constraints") or "")[:6000]
             history = data.get("messages", [])
+
             if not isinstance(history, list):
                 self._send(400, {"error": "Format riwayat percakapan tidak valid."})
                 return
+
             messages = [{
                 "role": "system",
                 "content": (
-                    "Kamu adalah NEXUS AI Cloud, asisten profesional yang bekerja untuk membantu pemilik workspace dan kliennya. "
+                    "Kamu adalah NEXUS AI Cloud, asisten profesional yang membantu pemilik workspace dan kliennya. "
                     "Gunakan bahasa Indonesia kecuali diminta lain. Utamakan hasil konkret, terstruktur, dapat ditindaklanjuti, dan sesuai brief. "
                     "Jangan mengarang data, hasil eksekusi, file, pengujian, publikasi, atau kemampuan tool. "
                     "Jika ada informasi penting yang belum ada, tanyakan hanya hal yang paling menentukan. "
@@ -66,28 +106,70 @@ class handler(BaseHTTPRequestHandler):
                     f"BATASAN/REFERENSI: {constraints or 'Belum diberikan'}"
                 )
             }]
+
             for item in history[-16:]:
                 if not isinstance(item, dict):
                     continue
                 role = item.get("role")
-                content = item.get("content")
-                if role in ("user", "assistant") and isinstance(content, str) and content.strip():
-                    messages.append({"role": role, "content": content[:12000]})
-            if not any(m["role"] == "user" for m in messages[1:]):
+                message_content = item.get("content")
+                if role in ("user", "assistant") and isinstance(message_content, str) and message_content.strip():
+                    messages.append({"role": role, "content": message_content[:12000]})
+
+            if not any(message["role"] == "user" for message in messages[1:]):
                 self._send(400, {"error": "Tulis instruksi terlebih dahulu."})
                 return
-            client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+
+            client = OpenAI(api_key=api_key, timeout=45.0, max_retries=1)
             response = client.chat.completions.create(
-                model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+                model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip(),
                 messages=messages,
                 temperature=0.4,
-                max_tokens=3500
+                max_tokens=3500,
             )
+
             answer = response.choices[0].message.content or "Maaf, belum ada jawaban yang dihasilkan."
-            self._send(200, {"answer": answer, "agent": agent_id, "model": response.model})
+            self._send(200, {
+                "answer": answer,
+                "agent": agent_id,
+                "model": response.model,
+            })
+
+        except AuthenticationError:
+            print("NEXUS API error: OpenAI authentication failed (HTTP 401).")
+            self._send(401, {
+                "error": "OpenAI menolak API Key. Periksa OPENAI_API_KEY di Vercel; buat key baru jika perlu. Jangan kirim API Key ke chat."
+            })
+        except RateLimitError as exc:
+            print("NEXUS API rate limit:", str(exc)[:500])
+            self._send(429, {
+                "error": "Permintaan OpenAI terkena batas penggunaan atau kuota API habis. Periksa Billing dan Usage di OpenAI Platform."
+            })
+        except NotFoundError as exc:
+            print("NEXUS API model/resource not found:", str(exc)[:500])
+            self._send(404, {
+                "error": "Model OpenAI tidak ditemukan atau tidak tersedia untuk akun ini. Periksa OPENAI_MODEL di Vercel; nilai bawaan adalah gpt-4o-mini."
+            })
+        except BadRequestError as exc:
+            print("NEXUS API bad request:", str(exc)[:800])
+            self._send(400, {
+                "error": "OpenAI menolak format permintaan. Periksa detail Function Logs di Vercel."
+            })
+        except APIConnectionError as exc:
+            print("NEXUS API connection error:", str(exc)[:500])
+            self._send(502, {
+                "error": "NEXUS tidak dapat terhubung ke layanan OpenAI. Coba lagi beberapa saat."
+            })
+        except APIStatusError as exc:
+            status = getattr(exc, "status_code", 502)
+            print("NEXUS OpenAI API status error:", status, str(exc)[:800])
+            self._send(502, {
+                "error": f"Layanan OpenAI mengembalikan kesalahan (HTTP {status}). Periksa Function Logs di Vercel."
+            })
         except Exception as exc:
-            print("NEXUS API error:", repr(exc))
-            self._send(500, {"error": "NEXUS gagal memproses permintaan. Periksa konfigurasi API dan Function Logs di Vercel."})
+            print("NEXUS unexpected API error:", type(exc).__name__, str(exc)[:800])
+            self._send(500, {
+                "error": "Terjadi kesalahan internal pada NEXUS. Periksa Function Logs di Vercel untuk mengetahui detailnya."
+            })
 
     def log_message(self, format, *args):
         print("NEXUS API:", format % args)
