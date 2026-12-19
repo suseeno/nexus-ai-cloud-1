@@ -1,70 +1,64 @@
-import { useState } from 'react';
-import {
-  Activity, ArrowUpRight, Bot, BriefcaseBusiness, Check, ChevronDown,
-  Code2, Compass, Film, FolderKanban, Globe2, Menu, MessageSquare,
-  Plus, Search, Send, Settings2, Sparkles, WandSparkles, X
-} from 'lucide-react';
+import React, { useState } from 'react';
 
 const agents = [
-  { id: 'developer', name: 'Website & App Developer', desc: 'Bangun website, aplikasi, dan bantu debugging kode.', icon: Code2, color: 'violet', prompt: 'Bantu saya merancang dan membangun website atau aplikasi. Mulai dengan kebutuhan, arsitektur, lalu implementasi bertahap.' },
-  { id: 'video', name: 'Video & Content Studio', desc: 'Konsep iklan, storyboard, editing plan, dan konten video.', icon: Film, color: 'pink', prompt: 'Bertindaklah sebagai creative director. Buat konsep video profesional lengkap dengan storyboard, shot list, voice-over, dan arahan editing.' },
-  { id: 'prompt', name: 'Prompt Engineer', desc: 'Buat prompt AI yang jelas, kuat, dan terstruktur.', icon: WandSparkles, color: 'amber', prompt: 'Bertindaklah sebagai prompt engineer. Optimalkan kebutuhan saya menjadi prompt yang rinci, terukur, dan siap digunakan.' },
-  { id: 'business', name: 'Business Manager', desc: 'Strategi usaha, operasional, dan pengembangan bisnis.', icon: BriefcaseBusiness, color: 'green', prompt: 'Bertindaklah sebagai konsultan bisnis. Bantu saya menganalisis usaha, menyusun strategi, dan membuat rencana tindakan.' },
-  { id: 'marketing', name: 'Marketing Assistant', desc: 'Strategi pemasaran, sosial media, iklan, dan penjualan.', icon: Compass, color: 'blue', prompt: 'Bertindaklah sebagai ahli marketing digital. Buat strategi pemasaran yang praktis, target audiens, konten, dan KPI.' },
-  { id: 'project', name: 'Project Manager', desc: 'Susun tugas, timeline, prioritas, dan progres proyek.', icon: FolderKanban, color: 'cyan', prompt: 'Bertindaklah sebagai project manager. Pecah proyek saya menjadi tahapan, tugas, prioritas, timeline, dan risiko.' },
-  { id: 'research', name: 'Research Assistant', desc: 'Riset, analisis informasi, dan rangkuman terstruktur.', icon: Search, color: 'orange', prompt: 'Bertindaklah sebagai research assistant. Bantu saya melakukan riset secara sistematis dan pisahkan fakta, asumsi, dan rekomendasi.' },
+  { id:'developer', icon:'⌘', name:'Website & App Developer', desc:'Membangun website, aplikasi, dan membantu memperbaiki kode.' },
+  { id:'video', icon:'▶', name:'Video & Content Studio', desc:'Menyusun konsep iklan, storyboard, naskah, dan panduan editing.' },
+  { id:'prompt', icon:'✧', name:'Prompt Engineer', desc:'Membuat prompt AI yang jelas, terarah, dan siap digunakan.' },
+  { id:'business', icon:'▣', name:'Business Manager', desc:'Menyusun strategi usaha, operasional, dan pengembangan bisnis.' },
+  { id:'marketing', icon:'◎', name:'Marketing Assistant', desc:'Membuat strategi pemasaran, konten, dan rencana penjualan.' },
+  { id:'project', icon:'▤', name:'Project Manager', desc:'Membagi pekerjaan menjadi tugas, prioritas, dan timeline.' },
+  { id:'research', icon:'⌕', name:'Research Assistant', desc:'Membantu riset, analisis, dan rangkuman informasi.' }
 ];
 
-const starters = ['Buatkan website untuk bisnis saya', 'Buat strategi marketing 30 hari', 'Susun rencana proyek dari nol', 'Buat konsep video iklan 60 detik'];
+function App() {
+  const [agent, setAgent] = useState(null);
+  const [prompt, setPrompt] = useState('');
+  const [sent, setSent] = useState(false);
 
-export default function App() {
-  const [active, setActive] = useState('home');
-  const [selected, setSelected] = useState(null);
-  const [message, setMessage] = useState('');
-  const [history, setHistory] = useState([]);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notice, setNotice] = useState('Dashboard demo siap. Hubungkan API AI pada tahap berikutnya untuk mengaktifkan percakapan.');
-
-  function startAgent(agent) {
-    setSelected(agent);
-    setActive('workspace');
-    setHistory([]);
-    setMessage('');
-    setSidebarOpen(false);
-  }
-
-  function sendMessage(value = message) {
-    const clean = value.trim();
-    if (!clean) return;
-    setHistory(items => [...items, { role: 'user', text: clean }]);
-    setMessage('');
-    setNotice('Mode demo: pesan tersimpan di tampilan ini. Mesin AI belum dihubungkan.');
-    setHistory(items => [...items, { role: 'user', text: clean }, { role: 'assistant', text: 'Saya siap membantu. Saat ini dashboard masih dalam tahap demo antarmuka. Pada tahap berikutnya kita akan menghubungkan OpenAI API agar saya dapat menjawab dan mengerjakan permintaanmu secara langsung.' }]);
-  }
-
-  const currentAgent = selected;
   return (
-    <div className="app-shell">
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
-        <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><div><b>NEXUS<span> AI</span></b><small>CLOUD WORKSPACE</small></div><button className="mobile-close" onClick={() => setSidebarOpen(false)}><X size={18}/></button></div>
-        <button className={`nav-item ${active === 'home' ? 'active' : ''}`} onClick={() => {setActive('home');setSelected(null);setSidebarOpen(false)}}><Activity size={18}/> Overview</button>
-        <div className="nav-label">AI WORKSPACE</div>
-        {agents.map(agent => <button key={agent.id} className={`nav-item ${selected?.id === agent.id ? 'active' : ''}`} onClick={() => startAgent(agent)}><agent.icon size={18}/>{agent.name}</button>)}
-        <div className="sidebar-bottom"><div className="status-card"><span className="status-dot"/><div><b>Workspace status</b><small>Demo environment</small></div></div><button className="nav-item" onClick={() => setNotice('Pengaturan akan diaktifkan setelah autentikasi dan backend disiapkan.')}><Settings2 size={18}/> Settings</button><div className="profile"><div className="avatar">N</div><div><b>Personal Workspace</b><small>Private AI account · setup pending</small></div><ChevronDown size={15}/></div></div>
-      </aside>
-      {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)}/>}
-      <main className="main">
-        <header className="topbar"><button className="mobile-menu" onClick={() => setSidebarOpen(true)}><Menu size={20}/></button><div className="breadcrumb">Workspace <span>/</span> <b>{currentAgent?.name || 'Overview'}</b></div><div className="top-actions"><span className="demo-pill"><i/> DEMO MODE</span><button className="icon-button" aria-label="Notifications"><Activity size={17}/></button><div className="top-avatar">N</div></div></header>
-        <div className="content">
-          {active === 'home' ? <>
-            <section className="hero"><div className="hero-copy"><div className="eyebrow"><Sparkles size={14}/> YOUR PERSONAL AI OPERATING SYSTEM</div><h1>One workspace.<br/><span>Infinite possibilities.</span></h1><p>Tempat kerja AI pribadimu untuk membangun bisnis, mengembangkan ide, mengelola proyek, dan menciptakan sesuatu yang luar biasa.</p><button className="primary-button" onClick={() => startAgent(agents[0])}>Mulai bekerja <ArrowUpRight size={17}/></button></div><div className="orb-wrap"><div className="orb"><div className="orb-core"><Sparkles size={36}/></div><span className="orbit orbit-one"/><span className="orbit orbit-two"/><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/><span className="orbit-dot dot-three"/></div><div className="orb-caption"><span/> NEXUS INTELLIGENCE CORE</div></div></section>
-            <section className="section-head"><div><div className="eyebrow">INTELLIGENT AGENTS</div><h2>Pilih AI Assistant</h2><p>Setiap agen dirancang untuk membantu pekerjaan tertentu.</p></div><span className="agent-count">07 AGENTS</span></section>
-            <div className="agent-grid">{agents.map(agent => <button className="agent-card" key={agent.id} onClick={() => startAgent(agent)}><div className={`agent-icon ${agent.color}`}><agent.icon size={21}/></div><div className="agent-arrow"><ArrowUpRight size={17}/></div><h3>{agent.name}</h3><p>{agent.desc}</p><span className="open-label">OPEN ASSISTANT <ArrowUpRight size={13}/></span></button>)}</div>
-            <section className="bottom-grid"><div className="panel"><div className="panel-title"><div><span className="eyebrow">QUICK START</span><h3>Mulai dari sebuah ide</h3></div><Sparkles size={18}/></div><div className="starter-list">{starters.map((s,i)=><button key={s} onClick={()=>{startAgent(agents[i]);setMessage(s)}}><span>0{i+1}</span>{s}<ArrowUpRight size={15}/></button>)}</div></div><div className="panel status-panel"><span className="eyebrow">SYSTEM OVERVIEW</span><h3>Workspace kamu</h3><div className="metric"><span>AI Agents</span><b>07</b></div><div className="metric"><span>AI Engine</span><b className="muted">Not connected</b></div><div className="metric"><span>Authentication</span><b className="muted">Setup pending</b></div><div className="progress-line"><span/></div><small>Fondasi dashboard telah dibuat. Integrasi layanan akan dilakukan berikutnya.</small></div></section>
-          </> : <section className="workspace-view"><button className="back-link" onClick={()=>{setActive('home');setSelected(null)}}>← Kembali ke overview</button><div className="workspace-heading"><div className={`agent-icon large ${currentAgent?.color}`}>{currentAgent && <currentAgent.icon size={25}/>}</div><div><div className="eyebrow">NEXUS AI AGENT</div><h1>{currentAgent?.name}</h1><p>{currentAgent?.desc}</p></div></div><div className="chat-panel"><div className="chat-intro"><div className="chat-spark"><Sparkles size={23}/></div><h2>Apa yang ingin kamu kerjakan?</h2><p>Ceritakan tujuanmu. NEXUS akan membantumu menyusun langkah berikutnya.</p></div>{history.length > 0 && <div className="chat-history">{history.map((item,i)=><div className={`chat-bubble ${item.role}`} key={i}><b>{item.role === 'user' ? 'Kamu' : 'NEXUS AI'}</b><p>{item.text}</p></div>)}</div>}<div className="suggestions">{starters.map(s=><button key={s} onClick={()=>setMessage(s)}>{s}</button>)}</div><form className="composer" onSubmit={e=>{e.preventDefault();sendMessage()}}><textarea value={message} onChange={e=>setMessage(e.target.value)} placeholder="Tulis apa yang ingin kamu kerjakan..." rows="2"/><button type="submit" disabled={!message.trim()}><Send size={17}/></button></form><div className="composer-foot"><span><Check size={13}/> Private workspace concept</span><span>AI connection pending</span></div></div><div className="notice"><Bot size={17}/>{notice}</div></section>}
-          <footer>© 2026 NEXUS AI CLOUD <span>BUILT FOR YOUR NEXT BIG IDEA</span></footer>
-        </div>
+    <div style={{minHeight:'100vh',background:'#090d18',color:'#f2f4ff',fontFamily:'Arial,sans-serif',padding:'24px',boxSizing:'border-box'}}>
+      <header style={{maxWidth:1100,margin:'0 auto',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,borderBottom:'1px solid #283149',paddingBottom:18}}>
+        <div><div style={{fontSize:22,fontWeight:800,letterSpacing:2}}>✦ NEXUS <span style={{color:'#a99aff'}}>AI</span></div><div style={{fontSize:10,color:'#93a0ba',letterSpacing:3,marginTop:5}}>CLOUD WORKSPACE</div></div>
+        <span style={{fontSize:10,color:'#79ddb1',border:'1px solid #315d4b',borderRadius:20,padding:'8px 12px'}}>DASHBOARD ONLINE</span>
+      </header>
+      <main style={{maxWidth:1100,margin:'42px auto'}}>
+        {!agent ? <>
+          <section style={{padding:'34px 28px',border:'1px solid #303858',borderRadius:18,background:'linear-gradient(120deg,#171d38,#12192b)'}}>
+            <div style={{fontSize:10,color:'#aa9aff',letterSpacing:2,fontWeight:700}}>YOUR PERSONAL AI WORKSPACE</div>
+            <h1 style={{fontSize:'clamp(30px,6vw,52px)',lineHeight:1.1,margin:'18px 0 12px'}}>One workspace.<br/><span style={{color:'#a99aff'}}>Infinite possibilities.</span></h1>
+            <p style={{maxWidth:620,color:'#aeb9ce',lineHeight:1.8,fontSize:14}}>Selamat datang di NEXUS AI Cloud. Pilih asisten untuk memulai ruang kerja kamu.</p>
+          </section>
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'end',margin:'34px 0 16px',gap:10}}><div><div style={{fontSize:10,color:'#a99aff',letterSpacing:2}}>AI WORKSPACE</div><h2 style={{fontSize:23,margin:'8px 0 0'}}>Pilih AI Assistant</h2></div><span style={{fontSize:10,color:'#9aa7c0'}}>7 AGENTS</span></div>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,220px),1fr))',gap:14}}>
+            {agents.map(a=><button key={a.id} onClick={()=>{setAgent(a);setSent(false);setPrompt('')}} style={{textAlign:'left',padding:20,minHeight:155,border:'1px solid #303b56',borderRadius:14,background:'#121a2a',color:'#f2f4ff',cursor:'pointer'}}>
+              <div style={{fontSize:25,color:'#b5a6ff',marginBottom:14}}>{a.icon}</div><div style={{fontSize:15,fontWeight:700,marginBottom:8}}>{a.name}</div><div style={{fontSize:12,color:'#a7b3c9',lineHeight:1.6}}>{a.desc}</div><div style={{fontSize:10,color:'#a99aff',letterSpacing:1,marginTop:16}}>BUKA ASISTEN →</div>
+            </button>)}
+          </div>
+        </> : <section style={{maxWidth:780,margin:'0 auto',border:'1px solid #303b56',borderRadius:16,background:'#121a2a',padding:24}}>
+          <button onClick={()=>setAgent(null)} style={{background:'transparent',border:0,color:'#b5a6ff',padding:0,fontSize:13,cursor:'pointer'}}>← Kembali ke semua agent</button>
+          <div style={{fontSize:30,color:'#b5a6ff',marginTop:28}}>{agent.icon}</div><h1 style={{fontSize:27,margin:'10px 0'}}>{agent.name}</h1><p style={{color:'#a7b3c9',lineHeight:1.7}}>{agent.desc}</p>
+          <div style={{marginTop:28,padding:20,background:'#0b1220',border:'1px solid #303b56',borderRadius:12}}>
+            <h2 style={{fontSize:18,marginTop:0}}>Apa yang ingin kamu kerjakan?</h2>
+            <p style={{fontSize:12,color:'#9eabc2'}}>Tulis instruksi untuk asisten ini.</p>
+            <textarea value={prompt} onChange={e=>{setPrompt(e.target.value);setSent(false)}} placeholder="Contoh: Buatkan website untuk bisnis saya..." rows={4} style={{width:'100%',boxSizing:'border-box',resize:'vertical',border:'1px solid #3a4764',borderRadius:9,padding:12,background:'#111b2c',color:'#fff',fontSize:14}}/>
+            <button onClick={()=>setSent(true)} disabled={!prompt.trim()} style={{marginTop:12,padding:'11px 18px',border:0,borderRadius:8,background:'#7966e8',color:'#fff',fontWeight:700,cursor:'pointer',opacity:prompt.trim()?1:.5}}>Kirim instruksi</button>
+            {sent && <p style={{color:'#f1ce8b',fontSize:12,lineHeight:1.7,marginTop:16}}>Tampilan agent sudah aktif. Mesin AI belum dihubungkan, jadi instruksi belum diproses. Tahap berikutnya adalah mengaktifkan backend dan koneksi AI.</p>}
+          </div>
+        </section>}
       </main>
+      <footer style={{maxWidth:1100,margin:'48px auto 0',paddingTop:18,borderTop:'1px solid #283149',fontSize:10,color:'#71809a',letterSpacing:1}}>© 2026 NEXUS AI CLOUD · PERSONAL WORKSPACE</footer>
     </div>
   );
 }
+
+class AppErrorBoundary extends React.Component {
+  constructor(props){super(props);this.state={failed:false};}
+  static getDerivedStateFromError(){return {failed:true};}
+  componentDidCatch(error){console.error('NEXUS render error:',error);}
+  render(){
+    if(this.state.failed)return <div style={{minHeight:'100vh',background:'#090d18',color:'#fff',padding:32,fontFamily:'Arial'}}><h1>NEXUS AI CLOUD</h1><p>Aplikasi mengalami kesalahan saat menampilkan dashboard. Muat ulang halaman atau hubungi dukungan.</p></div>;
+    return this.props.children;
+  }
+}
+
+export default function SafeApp(){return <AppErrorBoundary><App/></AppErrorBoundary>;}
