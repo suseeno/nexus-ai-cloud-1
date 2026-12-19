@@ -10,10 +10,12 @@ This feature is additive and is developed on the branch
 - Select a target repository and working branch for file operations.
 - List files, read text files, create files, update files, and commit changes.
 - Scaffold up to 12 website files in one operation with `write_files`, creating or updating files on the selected working branch.
+- Automatically create the `agent/bootstrap` branch before installing the GitHub Actions workflow (required for the workflow file commit).
 - Automatically add a GitHub Actions workflow to newly created project repositories. Pushes to `agent/**` trigger isolated Node.js build and PHP/Composer validation checks when matching project files exist.
+- Analyze failed GitHub Actions logs with Groq and propose up to three safe source-code patches through the Auto Fix endpoint.
 - Keep NEXUS itself isolated: project creation targets a new repository rather than changing the NEXUS repository.
 
-NEXUS's Vercel function itself cannot run Composer, Artisan, npm, shell commands, database migrations, or tests. A newly created project repository receives a GitHub Actions workflow that can run Node builds and PHP/Composer validation on subsequent pushes to its `agent/**` branch. Database-backed migrations, browser tests, automatic fixes from CI logs, and deployment are not yet wired into NEXUS. `write_files` only commits source files to GitHub; it does not execute or publish the website.
+NEXUS's Vercel function itself cannot run Composer, Artisan, npm, shell commands, database migrations, or tests. A newly created project repository receives a GitHub Actions workflow that can run Node builds and PHP/Composer validation on subsequent pushes to its `agent/**` branch. Database-backed migrations, browser tests, and deployment are not yet wired into NEXUS. Auto Fix can propose limited source-code replacements from failed workflow logs, but it does not run or verify a retry itself. `write_files` only commits source files to GitHub; it does not execute or publish the website.
 Those require a separate isolated execution runner and are intentionally not enabled here.
 
 ## Vercel environment variables
@@ -22,7 +24,7 @@ Set these for the **Preview** environment while testing this feature:
 
 - `GROQ_API_KEY`: Groq API key. Keep it server-side.
 - `GROQ_MODEL`: for example `openai/gpt-oss-20b`, if that model is enabled for the account.
-- `GITHUB_TOKEN`: token must have repository Contents read/write and Metadata read access for the configured NEXUS repository. To create new repositories, the token also needs permission to create repositories for the authenticated account (a classic token with the appropriate `repo` scope is commonly used; follow GitHub's current token policy). Do not paste the token into chat or frontend code.
+- `GITHUB_TOKEN`: token must have repository Contents read/write, Metadata read, and Actions read access for the configured NEXUS and generated project repositories. To create new repositories, the token also needs permission to create repositories for the authenticated account (a classic token with the appropriate `repo` scope is commonly used; follow GitHub's current token policy). Do not paste the token into chat or frontend code.
 - `GITHUB_OWNER`: repository owner, e.g. `suseeno`.
 - `GITHUB_REPO`: repository name, e.g. `nexus-ai-cloud-1`.
 - `GITHUB_BASE_BRANCH`: base branch, normally `main`.
@@ -57,6 +59,15 @@ The UI sends this header from the password field shown when the GitHub Coding Ag
 - There is no delete-file tool.
 - No shell or arbitrary command execution is exposed.
 - Repository file contents are treated as untrusted data.
+
+## Auto Fix endpoint
+
+- Endpoint: `POST /api/auto_fix`
+- Requires the same `X-Nexus-Agent-Password` header as the coding agent.
+- Accepts only repositories owned by `GITHUB_OWNER`, branches beginning with `agent/`, and completed failed workflow runs from that exact branch.
+- Reads failed job logs, asks Groq for up to three complete-file replacements, and writes only allowlisted source/documentation file types.
+- Dependency manifests, lockfiles, deployment configuration, hidden files, and `.github/` workflow files are blocked from Auto Fix edits.
+- A successful patch commit should trigger a new workflow run if the repository workflow is installed and active. Verify the new run in GitHub Actions; do not assume the repair passed.
 
 ## Test procedure
 
