@@ -220,6 +220,91 @@ def run_tool(name, args):
         if ref_status != 200:
             raise RuntimeError("Repository dibuat, tetapi branch awal gagal dibaca.")
         work_branch = "agent/bootstrap"
+        workflow = """name: NEXUS Project Checks
+
+on:
+  push:
+    branches:
+      - "agent/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Detect project files
+        id: detect
+        shell: bash
+        run: |
+          echo "has_node=$([ -f package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "has_php=$([ -f composer.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "has_laravel=$([ -f artisan ] && echo true || echo false)"
+          echo "has_html=$([ -f index.html ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        if: steps.detect.outputs.has_node == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Node dependencies
+        if: steps.detect.outputs.has_node == 'true'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Build Node project
+        if: steps.detect.outputs.has_node == 'true'
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
+            npm run build
+          else
+            echo "No build script defined; skipping build."
+          fi
+
+      - name: Set up PHP
+        if: steps.detect.outputs.has_php == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+
+      - name: Validate Composer configuration
+        if: steps.detect.outputs.has_php == 'true'
+        run: composer validate --no-check-publish
+
+      - name: Install PHP dependencies
+        if: steps.detect.outputs.has_php == 'true'
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Validate Laravel application
+        if: steps.detect.outputs.has_laravel == 'true'
+        run: php artisan --version
+
+      - name: Check static website entry
+        if: steps.detect.outputs.has_html == 'true'
+        run: test -s index.html
+"""
+        workflow_path = ".github/workflows/nexus-project-checks.yml"
+        workflow_api = repo_api + "contents/" + workflow_path + "?ref=" + quote(work_branch, safe="")
+        workflow_status, _ = github_request("GET", workflow_api)
+        if workflow_status == 404:
+            create_status, _ = github_request("PUT", repo_api + "contents/" + workflow_path, {
+                "message": "Add NEXUS project checks workflow",
+                "content": base64.b64encode(workflow.encode("utf-8")).decode("ascii"),
+                "branch": work_branch
+            })
+            if create_status not in (200, 201):
+                raise RuntimeError("Repository dibuat, tetapi workflow pemeriksaan gagal dipasang.")
         branch_status, _ = github_request("POST", repo_api + "git/refs", {
             "ref": "refs/heads/" + work_branch,
             "sha": ref_data.get("object", {}).get("sha")
