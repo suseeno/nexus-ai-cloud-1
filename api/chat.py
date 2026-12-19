@@ -34,18 +34,29 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        use_groq = bool(os.environ.get("GROQ_API_KEY", "").strip())
         self._send(200, {
             "ok": True,
             "service": "NEXUS AI API",
-            "configured": bool(os.environ.get("OPENAI_API_KEY")),
-            "model": os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
+            "configured": use_groq or bool(os.environ.get("OPENAI_API_KEY", "").strip()),
+            "provider": "Groq" if use_groq else "OpenAI",
+            "model": os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b") if use_groq else os.environ.get("OPENAI_MODEL", "gpt-4o-mini"),
         })
 
     def do_POST(self):
-        api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+        openai_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        use_groq = bool(groq_key)
+        api_key = groq_key if use_groq else openai_key
+        provider_name = "Groq" if use_groq else "OpenAI"
+        model = (
+            os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b").strip()
+            if use_groq
+            else os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip()
+        )
         if not api_key:
             self._send(503, {
-                "error": "OPENAI_API_KEY belum dipasang di Vercel. Tambahkan di Environment Variables, lalu redeploy."
+                "error": "API Key belum dipasang. Tambahkan GROQ_API_KEY (untuk Groq) atau OPENAI_API_KEY di Vercel Environment Variables, lalu redeploy."
             })
             return
 
@@ -119,9 +130,12 @@ class handler(BaseHTTPRequestHandler):
                 self._send(400, {"error": "Tulis instruksi terlebih dahulu."})
                 return
 
-            client = OpenAI(api_key=api_key, timeout=45.0, max_retries=1)
+            client_options = {"api_key": api_key, "timeout": 45.0, "max_retries": 1}
+            if use_groq:
+                client_options["base_url"] = "https://api.groq.com/openai/v1"
+            client = OpenAI(**client_options)
             response = client.chat.completions.create(
-                model=os.environ.get("OPENAI_MODEL", "gpt-4o-mini").strip(),
+                model=model,
                 messages=messages,
                 temperature=0.4,
                 max_tokens=3500,
@@ -135,33 +149,33 @@ class handler(BaseHTTPRequestHandler):
             })
 
         except AuthenticationError:
-            print("NEXUS API error: OpenAI authentication failed (HTTP 401).")
+            print(f"NEXUS API error: {provider_name} authentication failed (HTTP 401).")
             self._send(401, {
-                "error": "OpenAI menolak API Key. Periksa OPENAI_API_KEY di Vercel; buat key baru jika perlu. Jangan kirim API Key ke chat."
+                "error": f"{provider_name} menolak API Key. Periksa Environment Variables di Vercel. Jangan kirim API Key ke chat."
             })
         except RateLimitError as exc:
-            print("NEXUS API rate limit:", str(exc)[:500])
+            print(f"NEXUS {provider_name} rate limit:", str(exc)[:500])
             self._send(429, {
-                "error": "Permintaan OpenAI terkena batas penggunaan atau kuota API habis. Periksa Billing dan Usage di OpenAI Platform."
+                "error": f"Permintaan {provider_name} terkena batas penggunaan atau kuota. Periksa limit dan akses akun provider."
             })
         except NotFoundError as exc:
-            print("NEXUS API model/resource not found:", str(exc)[:500])
+            print(f"NEXUS {provider_name} model/resource not found:", str(exc)[:500])
             self._send(404, {
-                "error": "Model OpenAI tidak ditemukan atau tidak tersedia untuk akun ini. Periksa OPENAI_MODEL di Vercel; nilai bawaan adalah gpt-4o-mini."
+                "error": f"Model {provider_name} tidak ditemukan atau tidak tersedia. Periksa nama model di Environment Variables."
             })
         except BadRequestError as exc:
-            print("NEXUS API bad request:", str(exc)[:800])
+            print(f"NEXUS {provider_name} bad request:", str(exc)[:800])
             self._send(400, {
-                "error": "OpenAI menolak format permintaan. Periksa detail Function Logs di Vercel."
+                "error": f"{provider_name} menolak format permintaan. Periksa Function Logs di Vercel."
             })
         except APIConnectionError as exc:
-            print("NEXUS API connection error:", str(exc)[:500])
+            print(f"NEXUS {provider_name} connection error:", str(exc)[:500])
             self._send(502, {
-                "error": "NEXUS tidak dapat terhubung ke layanan OpenAI. Coba lagi beberapa saat."
+                "error": f"NEXUS tidak dapat terhubung ke layanan {provider_name}. Coba lagi beberapa saat."
             })
         except APIStatusError as exc:
             status = getattr(exc, "status_code", 502)
-            print("NEXUS OpenAI API status error:", status, str(exc)[:800])
+            print(f"NEXUS {provider_name} API status error:", status, str(exc)[:800])
             self._send(502, {
                 "error": f"Layanan OpenAI mengembalikan kesalahan (HTTP {status}). Periksa Function Logs di Vercel."
             })
