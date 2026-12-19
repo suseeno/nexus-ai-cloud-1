@@ -46,8 +46,18 @@ def safe_path(path):
         any(p.startswith(".") for p in parts) or
         path.startswith(".github/") or len(path) > 200):
         raise ValueError("Patch ke path sensitif atau terlarang ditolak: " + path[:100])
-    if not re.search(r"\.(js|jsx|ts|tsx|css|html|py|php|json|md|yml|yaml|xml|sql)$", path, re.I):
+    if not re.search(r"\\.(js|jsx|ts|tsx|css|html|py|php|json|md|yml|yaml|xml|sql)$", path, re.I):
         raise ValueError("Ekstensi file tidak diizinkan: " + path)
+    protected_names = {
+        "package.json", "package-lock.json", "npm-shrinkwrap.json",
+        "pnpm-lock.yaml", "yarn.lock", "composer.json", "composer.lock",
+        "pyproject.toml", "requirements.txt", "pipfile", "pipfile.lock",
+        "poetry.lock", "vercel.json", "dockerfile", "docker-compose.yml",
+        "next.config.js", "next.config.mjs", "vite.config.js", "vite.config.ts",
+        "webpack.config.js", "tsconfig.json"
+    }
+    if parts[-1].lower() in protected_names:
+        raise ValueError("Auto Fix tidak diizinkan mengubah dependency atau konfigurasi proyek: " + path)
     return path
 
 
@@ -133,8 +143,12 @@ class handler(BaseHTTPRequestHandler):
                 return
 
             changed = []
+            seen_paths = set()
             for patch in patches:
                 path = safe_path(patch.get("path"))
+                if path in seen_paths:
+                    raise ValueError("Patch memuat path duplikat: " + path)
+                seen_paths.add(path)
                 content = patch.get("content")
                 if not isinstance(content, str) or len(content) > MAX_FILE_CHARS:
                     raise ValueError("Isi patch terlalu besar atau tidak valid.")
