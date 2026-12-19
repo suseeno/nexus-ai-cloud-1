@@ -9,9 +9,10 @@ This feature is additive and is developed on the branch
 - Automatically create the new repository's isolated `agent/bootstrap` working branch.
 - Select a target repository and working branch for file operations.
 - List files, read text files, create files, update files, and commit changes.
+- Scaffold up to 12 website files in one operation with `write_files`, creating or updating files on the selected working branch.
 - Keep NEXUS itself isolated: project creation targets a new repository rather than changing the NEXUS repository.
 
-It cannot run Composer, Artisan, npm, shell commands, database migrations, or tests.
+It cannot run Composer, Artisan, npm, shell commands, database migrations, or tests. `write_files` only commits source files to GitHub; it does not execute or publish the website.
 Those require a separate isolated execution runner and are intentionally not enabled here.
 
 ## Vercel environment variables
