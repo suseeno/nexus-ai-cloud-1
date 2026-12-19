@@ -10,9 +10,10 @@ This feature is additive and is developed on the branch
 - Select a target repository and working branch for file operations.
 - List files, read text files, create files, update files, and commit changes.
 - Scaffold up to 12 website files in one operation with `write_files`, creating or updating files on the selected working branch.
+- Automatically add a GitHub Actions workflow to newly created project repositories. Pushes to `agent/**` trigger isolated Node.js build and PHP/Composer validation checks when matching project files exist.
 - Keep NEXUS itself isolated: project creation targets a new repository rather than changing the NEXUS repository.
 
-It cannot run Composer, Artisan, npm, shell commands, database migrations, or tests. `write_files` only commits source files to GitHub; it does not execute or publish the website.
+NEXUS's Vercel function itself cannot run Composer, Artisan, npm, shell commands, database migrations, or tests. A newly created project repository receives a GitHub Actions workflow that can run Node builds and PHP/Composer validation on subsequent pushes to its `agent/**` branch. Database-backed migrations, browser tests, automatic fixes from CI logs, and deployment are not yet wired into NEXUS. `write_files` only commits source files to GitHub; it does not execute or publish the website.
 Those require a separate isolated execution runner and are intentionally not enabled here.
 
 ## Vercel environment variables
