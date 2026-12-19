@@ -248,7 +248,7 @@ jobs:
         run: |
           echo "has_node=$([ -f package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "has_php=$([ -f composer.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "has_laravel=$([ -f artisan ] && echo true || echo false)"
+          echo "has_laravel=$([ -f artisan ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "has_html=$([ -f index.html ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
