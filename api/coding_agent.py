@@ -220,6 +220,12 @@ def run_tool(name, args):
         if ref_status != 200:
             raise RuntimeError("Repository dibuat, tetapi branch awal gagal dibaca.")
         work_branch = "agent/bootstrap"
+        branch_status, _ = github_request("POST", repo_api + "git/refs", {
+            "ref": "refs/heads/" + work_branch,
+            "sha": ref_data.get("object", {}).get("sha")
+        })
+        if branch_status not in (200, 201):
+            raise RuntimeError("Repository dibuat, tetapi branch kerja gagal dibuat.")
         workflow = """name: NEXUS Project Checks
 
 on:
@@ -305,12 +311,6 @@ jobs:
             })
             if create_status not in (200, 201):
                 raise RuntimeError("Repository dibuat, tetapi workflow pemeriksaan gagal dipasang.")
-        branch_status, _ = github_request("POST", repo_api + "git/refs", {
-            "ref": "refs/heads/" + work_branch,
-            "sha": ref_data.get("object", {}).get("sha")
-        })
-        if branch_status not in (200, 201):
-            raise RuntimeError("Repository dibuat, tetapi branch kerja gagal dibuat.")
         return {
             "ok": True,
             "repository": result.get("full_name"),
