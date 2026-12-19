@@ -5,11 +5,11 @@ This feature is additive and is developed on the branch
 
 ## What it can do
 
-- List files in one configured GitHub repository.
-- Read text files.
-- Create new text files.
-- Update existing text files.
-- Commit changes only to a dedicated working branch.
+- Create a separate GitHub repository under the configured owner when explicitly requested.
+- Automatically create the new repository's isolated `agent/bootstrap` working branch.
+- Select a target repository and working branch for file operations.
+- List files, read text files, create files, update files, and commit changes.
+- Keep NEXUS itself isolated: project creation targets a new repository rather than changing the NEXUS repository.
 
 It cannot run Composer, Artisan, npm, shell commands, database migrations, or tests.
 Those require a separate isolated execution runner and are intentionally not enabled here.
@@ -20,7 +20,7 @@ Set these for the **Preview** environment while testing this feature:
 
 - `GROQ_API_KEY`: Groq API key. Keep it server-side.
 - `GROQ_MODEL`: for example `openai/gpt-oss-20b`, if that model is enabled for the account.
-- `GITHUB_TOKEN`: fine-grained GitHub token limited to this repository, with Contents read/write and Metadata read permissions.
+- `GITHUB_TOKEN`: token must have repository Contents read/write and Metadata read access for the configured NEXUS repository. To create new repositories, the token also needs permission to create repositories for the authenticated account (a classic token with the appropriate `repo` scope is commonly used; follow GitHub's current token policy). Do not paste the token into chat or frontend code.
 - `GITHUB_OWNER`: repository owner, e.g. `suseeno`.
 - `GITHUB_REPO`: repository name, e.g. `nexus-ai-cloud-1`.
 - `GITHUB_BASE_BRANCH`: base branch, normally `main`.
@@ -47,8 +47,9 @@ The UI sends this header from the password field shown when the GitHub Coding Ag
 
 ## Safety limits
 
-- The repository and working branch are fixed by server-side environment variables.
-- Writes to `main` or `master` are blocked.
+- The NEXUS owner and default repository are fixed by server-side environment variables; target repositories must remain under that owner.
+- New repositories are created only when explicitly requested and get an `agent/bootstrap` working branch.
+- Writes to `main` or `master` are blocked for file operations.
 - File paths are validated; environment files and hidden secret files are blocked.
 - File size is limited.
 - There is no delete-file tool.
@@ -68,3 +69,8 @@ The UI sends this header from the password field shown when the GitHub Coding Ag
 9. Remove the smoke-test file manually or leave it as a test record.
 
 A successful GitHub commit does not mean the code has been executed or tested locally.
+
+
+## Current execution boundary
+
+Repository creation and GitHub file commits are implemented, but this is not yet a full local development runner. The Vercel function still cannot run Composer, Laravel Artisan, npm/Vite, MySQL migrations, browser tests, or shell commands. Do not mark a Laravel project as runnable until a separate isolated runner or GitHub Actions workflow has executed those steps and reported successful logs.
