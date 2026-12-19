@@ -43,6 +43,7 @@ TOOLS = [
                 "type": "object",
                 "properties": {
                     "repository": {"type": "string"},
+                    "branch": {"type": "string"},
                     "path_prefix": {"type": "string", "description": "Optional folder prefix such as src/ or api/."}
                 },
                 "required": [],
