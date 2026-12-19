@@ -16,6 +16,7 @@ const button={border:0,borderRadius:9,padding:'11px 16px',background:'#7966e8',c
 const label={fontSize:11,color:'#b5a6ff',fontWeight:700};
 export default function App(){
 const[agent,setAgent]=useState(null),[context,setContext]=useState({brief:'',client_needs:'',deliverable:'',constraints:''}),[input,setInput]=useState(''),[messages,setMessages]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[showContext,setShowContext]=useState(true),[codingPassword,setCodingPassword]=useState('');
+const[projects,setProjects]=useState([]),[projectsBusy,setProjectsBusy]=useState(false),[projectsError,setProjectsError]=useState('');
 async function loadProjects(){if(!codingPassword){setProjectsError('Masukkan kata sandi akses NEXUS terlebih dahulu.');return;}setProjectsBusy(true);setProjectsError('');try{const res=await fetch('/api/projects',{headers:{'X-Nexus-Agent-Password':codingPassword}});const data=await res.json();if(!res.ok)throw new Error(data.error||'Gagal memuat proyek.');setProjects(data.projects||[]);}catch(err){setProjectsError(err.message||'Tidak dapat memuat proyek GitHub.');}finally{setProjectsBusy(false);}}
 useEffect(()=>{if(agent?.id==='project'&&codingPassword)loadProjects();},[agent?.id]);
 const change=e=>setContext(v=>({...v,[e.target.name]:e.target.value}));
