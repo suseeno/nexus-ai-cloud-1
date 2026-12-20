@@ -43,9 +43,8 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        expected = os.environ.get("NEXUS_CODING_AGENT_PASSWORD", "")
-        supplied = self.headers.get("X-Nexus-Agent-Password", "")
-        if not expected or not hmac.compare_digest(supplied, expected):
+        from session_auth import valid_session
+        if not valid_session(self.headers.get("Cookie", "")):
             self.send_json(401, {"error": "Akses Project Manager tidak diizinkan."})
             return
         try:
