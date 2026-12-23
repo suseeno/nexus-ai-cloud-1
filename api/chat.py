@@ -95,6 +95,14 @@ class handler(BaseHTTPRequestHandler):
             client_needs = str(data.get("client_needs") or "")[:12000]
             deliverable = str(data.get("deliverable") or "")[:4000]
             constraints = str(data.get("constraints") or "")[:6000]
+            video_assets = data.get("video_assets", [])
+            if not isinstance(video_assets, list):
+                video_assets = []
+            video_assets = [
+                {"name": str(item.get("name", ""))[:200], "url": str(item.get("url", ""))[:1500], "duration": item.get("duration")}
+                for item in video_assets[:20]
+                if isinstance(item, dict) and str(item.get("url", "")).startswith("https://res.cloudinary.com/")
+            ]
             history = data.get("messages", [])
 
             if not isinstance(history, list):
@@ -114,7 +122,8 @@ class handler(BaseHTTPRequestHandler):
                     f"BRIEF PROYEK: {brief or 'Belum diberikan'}\n"
                     f"KEBUTUHAN KLIEN/PENGGUNA: {client_needs or 'Belum diberikan'}\n"
                     f"DELIVERABLE YANG DIMINTA: {deliverable or 'Tentukan dari instruksi pengguna'}\n"
-                    f"BATASAN/REFERENSI: {constraints or 'Belum diberikan'}"
+                    f"BATASAN/REFERENSI: {constraints or 'Belum diberikan'}\\n"
+                    f"VIDEO MENTAH TERUNGGAH: {json.dumps(video_assets, ensure_ascii=False)}. URL hanya referensi aset; jangan mengaku telah menonton atau menganalisis isi video tanpa tool inspeksi video."
                 )
             }]
 
